@@ -1,20 +1,46 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Calendar, TrendingUp, AlertCircle, Lightbulb, Plus, BarChart3, Clock, Activity } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AppSidebar } from '@/components/app-sidebar';
+import { api } from '@/lib/api';
 
 export default function DashboardPage() {
   const [selectedDate, setSelectedDate] = useState(new Date());
+  const [recentInteractions, setRecentInteractions] = useState<any[]>([]);
+  const [userStats, setUserStats] = useState({
+    totalAnalyses: 0,
+    severeInteractions: 0,
+    riskPercentage: 0,
+    lastRiskLevel: 'Low',
+  });
 
-  // Mock data for recent interactions
-  const recentInteractions = [
-    { id: 1, drugs: 'Paracétamol + Ibuprofène', date: '2024-04-08', riskLevel: 'Moderate' },
-    { id: 2, drugs: 'Amoxicilline + Acide Clavulanique', date: '2024-04-07', riskLevel: 'Low' },
-    { id: 3, drugs: 'Metformine + Atorvastatine', date: '2024-04-06', riskLevel: 'Low' },
-    { id: 4, drugs: 'Lisinopril + Hydrochlorothiazide', date: '2024-04-05', riskLevel: 'Low' },
-  ];
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const stats = await api.get('/dashboard/stats');
+        setUserStats(stats);
+        
+        const recent = await api.get('/dashboard/recent');
+        setRecentInteractions(recent);
+      } catch (error) {
+        console.error("Failed to fetch dashboard data", error);
+      }
+    };
+    fetchData();
+  }, []);
+
+  // Listen for scanner analysis updates
+  useEffect(() => {
+    const handleAnalysisCompleted = (event: any) => {
+      const newInteractions = event.detail.interactions || [];
+      setRecentInteractions((prev) => [...newInteractions, ...prev].slice(0, 4));
+    };
+
+    window.addEventListener('analysisCompleted', handleAnalysisCompleted);
+    return () => window.removeEventListener('analysisCompleted', handleAnalysisCompleted);
+  }, []);
 
   // Mock data for insights
   const frequentCombinations = [
@@ -22,14 +48,6 @@ export default function DashboardPage() {
     'Statines + bêtabloquants (4 fois)',
     'AINS + corticoïdes (3 fois)',
   ];
-
-  // Mock data for stats
-  const userStats = {
-    totalAnalyses: 247,
-    severeInteractions: 2,
-    riskPercentage: 8,
-    lastRiskLevel: 'Low',
-  };
 
   const dailyTips = [
     'Évitez de mélanger l\'ibuprofène avec d\'autres anti-inflammatoires sans avis médical',
@@ -65,6 +83,11 @@ export default function DashboardPage() {
     }
   };
 
+  const handleNewVerification = () => {
+    // Manual verification page (typed medications), not OCR scanner
+    window.location.href = '/medications';
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-cyan-50 pb-12">
       <AppSidebar />
@@ -78,7 +101,7 @@ export default function DashboardPage() {
             </div>
             <Button
               className="rounded-[12px] bg-gradient-to-r from-blue-500 to-cyan-400 hover:from-blue-600 hover:to-cyan-500 text-white font-semibold gap-2"
-              onClick={() => console.log('New verification')}
+              onClick={handleNewVerification}
             >
               <Plus size={20} />
               Nouvelle Vérification
@@ -145,88 +168,47 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Main Content Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-          {/* Calendar */}
-          <div className="lg:col-span-2 rounded-[20px] p-6 bg-white border border-gray-100 shadow-sm">
-            <h2 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
-              <Calendar size={24} className="text-blue-600" />
-              Calendrier
-            </h2>
-            <div className="bg-gradient-to-br from-blue-50 to-cyan-50 rounded-[12px] p-8">
-              <div className="text-center">
-                <p className="text-gray-600 mb-4">
-                  {selectedDate.toLocaleDateString('fr-FR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
-                </p>
-                <div className="bg-white rounded-[12px] p-6 shadow-sm">
-                  <p className="text-gray-600 text-sm">Aucun rendez-vous prévu aujourd&apos;hui</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Daily Tip */}
-          <div className="rounded-[20px] p-6 bg-gradient-to-br from-blue-500 to-cyan-500 shadow-lg text-white">
-            <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-              <Lightbulb size={24} />
-              Conseil du Jour
-            </h2>
-            <p className="text-sm leading-relaxed">
-              {getTipOfDay()}
-            </p>
-          </div>
+        {/* Daily Tip */}
+        <div className="rounded-[20px] p-6 bg-gradient-to-br from-blue-500 to-cyan-500 shadow-lg text-white mb-8">
+          <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
+            <Lightbulb size={24} />
+            Conseil du Jour
+          </h2>
+          <p className="text-sm leading-relaxed">
+            {getTipOfDay()}
+          </p>
         </div>
 
-        {/* Insights and History Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Intelligent Insights */}
-          <div className="rounded-[20px] p-6 bg-white border border-gray-100 shadow-sm">
-            <h2 className="text-xl font-bold text-gray-900 mb-4">Insights Intelligents</h2>
-            <div className="space-y-3">
-              {frequentCombinations.map((combo, index) => (
-                <div key={index} className="p-4 bg-gradient-to-r from-blue-50 to-cyan-50 rounded-[12px] border border-blue-100">
-                  <p className="text-gray-800 font-medium">{combo}</p>
-                </div>
-              ))}
-            </div>
-            <Button
-              variant="outline"
-              className="w-full mt-4 rounded-[12px] border-blue-300 text-blue-600 hover:bg-blue-50"
-              onClick={() => console.log('View all insights')}
-            >
-              Voir tous les insights
-            </Button>
-          </div>
-
-          {/* Recent Interactions */}
-          <div className="rounded-[20px] p-6 bg-white border border-gray-100 shadow-sm">
-            <h2 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
-              <Clock size={24} className="text-blue-600" />
-              Interactions Récentes
-            </h2>
-            <div className="space-y-3">
-              {recentInteractions.slice(0, 4).map((interaction) => (
-                <div key={interaction.id} className="p-4 border border-gray-100 rounded-[12px] hover:border-blue-200 transition">
-                  <div className="flex items-center justify-between">
-                    <div className="flex-1">
-                      <p className="font-medium text-gray-900">{interaction.drugs}</p>
-                      <p className="text-xs text-gray-500 mt-1">{interaction.date}</p>
-                    </div>
-                    <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getRiskBgColor(interaction.riskLevel)} ${getRiskColor(interaction.riskLevel)}`}>
-                      {interaction.riskLevel}
-                    </span>
+        {/* Recent Interactions */}
+        <div className="rounded-[20px] p-6 bg-white border border-gray-100 shadow-sm">
+          <h2 className="text-xl font-bold text-gray-900 mb-4 flex items-center gap-2">
+            <Clock size={24} className="text-blue-600" />
+            Interactions Récentes
+          </h2>
+          <div className="space-y-3">
+            {recentInteractions.slice(0, 4).map((interaction) => (
+              <div key={interaction.id} className="p-4 border border-gray-100 rounded-[12px] hover:border-blue-200 transition">
+                <div className="flex items-center justify-between">
+                  <div className="flex-1">
+                    <p className="font-medium text-gray-900">{interaction.drugs}</p>
+                    <p className="text-xs text-gray-500 mt-1">{interaction.date}</p>
                   </div>
+                  <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getRiskBgColor(interaction.riskLevel)} ${getRiskColor(interaction.riskLevel)}`}>
+                    {interaction.riskLevel}
+                  </span>
                 </div>
-              ))}
-            </div>
-            <Button
-              variant="outline"
-              className="w-full mt-4 rounded-[12px] border-blue-300 text-blue-600 hover:bg-blue-50"
-              onClick={() => console.log('View all interactions')}
-            >
-              Voir l&apos;historique complet
-            </Button>
+              </div>
+            ))}
           </div>
+          <Button
+            variant="outline"
+            className="w-full mt-4 rounded-[12px] border-blue-300 text-blue-600 hover:bg-blue-50"
+            onClick={() => {
+              window.location.href = '/history';
+            }}
+          >
+            Voir l&apos;historique complet
+          </Button>
         </div>
 
         {/* Alert Banner (if needed) */}
