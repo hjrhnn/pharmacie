@@ -12,6 +12,7 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-white overflow-hidden">
+
       {/* Background Gradient Glow */}
       <div className="fixed inset-0 pointer-events-none">
         <div
@@ -75,9 +76,9 @@ export default function Home() {
       {/* Hero Section */}
       <div className="relative z-10 max-w-7xl mx-auto px-4 pt-32 pb-20">
         <div id="accueil" className="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+
           {/* Left Content */}
           <div className="flex flex-col gap-6">
-            {/* Main Headline */}
             <h1
               className="text-5xl md:text-6xl font-bold leading-tight text-balance"
               style={{
@@ -90,7 +91,6 @@ export default function Home() {
               Travaillez plus intelligemment
             </h1>
 
-            {/* Subheadline */}
             <p
               className="text-lg text-gray-600 text-balance"
               style={{
@@ -98,10 +98,10 @@ export default function Home() {
                 letterSpacing: '-1px',
               }}
             >
-              Gérez sans effort votre cabinet médical, collaborez avec votre équipe et améliorez les résultats pour vos patients avec notre plateforme intuitive.
+              Gérez sans effort votre cabinet médical, collaborez avec votre équipe et améliorez
+              les résultats pour vos patients avec notre plateforme intuitive.
             </p>
 
-            {/* Primary CTA Button */}
             <div>
               <Link href="/signup">
                 <Button
@@ -127,12 +127,8 @@ export default function Home() {
           <div className="relative h-[600px] flex items-center justify-center">
             <style>{`
               @keyframes float {
-                0%, 100% {
-                  transform: translateY(0px);
-                }
-                50% {
-                  transform: translateY(-30px);
-                }
+                0%, 100% { transform: translateY(0px); }
+                50% { transform: translateY(-30px); }
               }
               .floating-image {
                 animation: float 3s ease-in-out infinite;
@@ -157,16 +153,14 @@ export default function Home() {
             Approuvé par les meilleurs professionnels de santé
           </p>
           <div className="flex flex-wrap justify-center items-center gap-12 md:gap-[100px]">
-            {['MedCare', 'HealthHub', 'CliniquePlus', 'VitaWell', 'ProSanté'].map(
-              (logo, i) => (
-                <div
-                  key={i}
-                  className="text-gray-400 font-semibold text-sm grayscale opacity-60 hover:opacity-100 transition"
-                >
-                  {logo}
-                </div>
-              ),
-            )}
+            {['MedCare', 'HealthHub', 'CliniquePlus', 'VitaWell', 'ProSanté'].map((logo, i) => (
+              <div
+                key={i}
+                className="text-gray-400 font-semibold text-sm grayscale opacity-60 hover:opacity-100 transition"
+              >
+                {logo}
+              </div>
+            ))}
           </div>
         </div>
       </div>
@@ -189,7 +183,6 @@ export default function Home() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {/* Feature 1 */}
           <div className="p-8 rounded-[20px] border border-gray-200 hover:border-blue-300 hover:shadow-lg transition">
             <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center mb-4">
               <Heart className="text-blue-600" size={24} />
@@ -200,7 +193,6 @@ export default function Home() {
             </p>
           </div>
 
-          {/* Feature 2 */}
           <div className="p-8 rounded-[20px] border border-gray-200 hover:border-blue-300 hover:shadow-lg transition">
             <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center mb-4">
               <Zap className="text-blue-600" size={24} />
@@ -211,7 +203,6 @@ export default function Home() {
             </p>
           </div>
 
-          {/* Feature 3 */}
           <div className="p-8 rounded-[20px] border border-gray-200 hover:border-blue-300 hover:shadow-lg transition">
             <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center mb-4">
               <Users className="text-blue-600" size={24} />
@@ -222,7 +213,6 @@ export default function Home() {
             </p>
           </div>
 
-          {/* Feature 4 */}
           <div className="p-8 rounded-[20px] border border-gray-200 hover:border-blue-300 hover:shadow-lg transition">
             <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center mb-4">
               <Star className="text-blue-600" size={24} />
@@ -233,7 +223,6 @@ export default function Home() {
             </p>
           </div>
 
-          {/* Feature 5 */}
           <div className="p-8 rounded-[20px] border border-gray-200 hover:border-blue-300 hover:shadow-lg transition">
             <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center mb-4">
               <Heart className="text-blue-600" size={24} />
@@ -244,7 +233,6 @@ export default function Home() {
             </p>
           </div>
 
-          {/* Feature 6 */}
           <div className="p-8 rounded-[20px] border border-gray-200 hover:border-blue-300 hover:shadow-lg transition">
             <div className="w-12 h-12 rounded-lg bg-blue-100 flex items-center justify-center mb-4">
               <Zap className="text-blue-600" size={24} />
@@ -274,23 +262,23 @@ export default function Home() {
               Rejoignez des milliers de professionnels de santé qui font confiance à MediCare.
             </p>
             <div className="flex flex-wrap gap-4">
-            <Link href="/signup">
-              <Button
-                size="lg"
-                className="rounded-[16px] bg-blue-400 hover:bg-blue-500 text-white font-semibold"
-              >
-                Commencer Gratuitement
-              </Button>
-            </Link>
-            <a href="mailto:contact@medicare.fr">
-              <Button
-                size="lg"
-                variant="outline"
-                className="rounded-[16px] border-blue-400 text-blue-400 hover:bg-blue-50"
-              >
-                Nous Contacter
-              </Button>
-            </a>
+              <Link href="/signup">
+                <Button
+                  size="lg"
+                  className="rounded-[16px] bg-blue-400 hover:bg-blue-500 text-white font-semibold"
+                >
+                  Commencer Gratuitement
+                </Button>
+              </Link>
+              <a href="mailto:contact@medicare.fr">
+                <Button
+                  size="lg"
+                  variant="outline"
+                  className="rounded-[16px] border-blue-400 text-blue-400 hover:bg-blue-50"
+                >
+                  Nous Contacter
+                </Button>
+              </a>
             </div>
           </div>
         </div>
@@ -329,6 +317,9 @@ export default function Home() {
           </p>
         </div>
       </footer>
+
+
+
     </div>
   );
 }

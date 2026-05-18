@@ -1,11 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Pill, ArrowLeft, Plus, Trash2, AlertTriangle, Home, Settings, LogOut, CheckCircle, AlertCircle, Clock, X } from 'lucide-react';
+import { Pill, ArrowLeft, Plus, Trash2, AlertTriangle, Home, Settings, LogOut, CheckCircle, AlertCircle, Clock, X, Loader } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { AppSidebar } from '@/components/app-sidebar';
+import { api } from '@/lib/api';
 
 interface InteractionData {
   med1: string;
@@ -24,11 +25,6 @@ interface SearchHistory {
   timestamp: number;
 }
 
-const AVAILABLE_MEDICATIONS = [
-  'Paracétamol', 'Ibuprofène', 'Aspirine', 'Warfarine', 'Metformine', 'Atorvastatine',
-  'Amoxicilline', 'Oméprazole', 'Amlodipine', 'Metoprolol', 'Clopidogrel', 'Losartan'
-];
-
 export default function CheckInteractionsPage() {
   const [medications, setMedications] = useState<string[]>(['Paracétamol', 'Ibuprofène']);
   const [newMed, setNewMed] = useState('');
@@ -36,11 +32,34 @@ export default function CheckInteractionsPage() {
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [interactions, setInteractions] = useState<InteractionData[]>([]);
   const [searchHistory, setSearchHistory] = useState<SearchHistory[]>([]);
+  const [availableMedications, setAvailableMedications] = useState<any[]>([]);
+  const [isChecking, setIsChecking] = useState(false);
+
+  // Fetch initial data
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        const meds = await api.get('/medications');
+        setAvailableMedications(meds);
+        
+        const history = await api.get('/history');
+        const formattedHistory = history.map((h: any) => ({
+          id: h.id.toString(),
+          medications: h.medications_list,
+          timestamp: new Date(h.date).getTime()
+        }));
+        setSearchHistory(formattedHistory);
+      } catch (error) {
+        console.error("Failed to load data", error);
+      }
+    };
+    fetchData();
+  }, []);
 
   const handleMedChange = (value: string) => {
     setNewMed(value);
     if (value.trim().length > 0) {
-      const filtered = AVAILABLE_MEDICATIONS.filter(med =>
+      const filtered = availableMedications.map(m => m.name).filter(med =>
         med.toLowerCase().includes(value.toLowerCase()) && !medications.includes(med)
       );
       setSuggestions(filtered);
@@ -53,7 +72,7 @@ export default function CheckInteractionsPage() {
 
   const addMedication = (medName: string = newMed) => {
     const cleanMed = medName.trim();
-    if (cleanMed && medications.length < 3 && !medications.includes(cleanMed)) {
+    if (cleanMed && medications.length < 2 && !medications.includes(cleanMed)) {
       const newMeds = [...medications, cleanMed];
       setMedications(newMeds);
       setNewMed('');
@@ -91,132 +110,34 @@ export default function CheckInteractionsPage() {
     setSearchHistory([]);
   };
 
-  // Base de données d'interactions médicamenteuses
-  const interactionDatabase: Record<string, Record<string, InteractionData>> = {
-    'Ibuprofène': {
-      'Aspirine': {
-        med1: 'Ibuprofène',
-        med2: 'Aspirine',
-        severity: 'modéré',
-        explanation: 'Risque augmenté de saignement gastrique car les deux médicaments réduisent la protection de l\'estomac.',
-        effects: ['Saignement gastrique', 'Ulcères', 'Indigestion sévère'],
-        recommendation: '⚠️ Éviter ou prendre avec prudence sous surveillance médicale',
-        alternative: 'Paracétamol',
-        score: 6
-      },
-      'Warfarine': {
-        med1: 'Ibuprofène',
-        med2: 'Warfarine',
-        severity: 'grave',
-        explanation: 'Augmentation majeure du risque de saignement car l\'ibuprofène augmente l\'effet anticoagulant.',
-        effects: ['Hémorragie sévère', 'Saignement excessif', 'Risque vital'],
-        recommendation: '🚨 NE PAS ASSOCIER - Consultez immédiatement votre médecin',
-        alternative: 'Paracétamol',
-        score: 9
-      },
-      'Paracétamol': {
-        med1: 'Ibuprofène',
-        med2: 'Paracétamol',
-        severity: 'faible',
-        explanation: 'Risque léger de toxicité hépatique si prise prolongée à hautes doses.',
-        effects: ['Douleur à l\'estomac légère'],
-        recommendation: '✔️ Généralement sans danger, mais éviter usage prolongé simultané',
-        alternative: 'Aucune alternative nécessaire',
-        score: 2
-      }
-    },
-    'Aspirine': {
-      'Warfarine': {
-        med1: 'Aspirine',
-        med2: 'Warfarine',
-        severity: 'grave',
-        explanation: 'Augmentation du risque de saignement car les deux médicaments fluidifient le sang.',
-        effects: ['Saignement excessif', 'Hémorragie', 'Complications graves'],
-        recommendation: '🚨 NE PAS ASSOCIER - Consultation médicale obligatoire',
-        alternative: 'Paracétamol',
-        score: 8
-      },
-      'Ibuprofène': {
-        med1: 'Aspirine',
-        med2: 'Ibuprofène',
-        severity: 'modéré',
-        explanation: 'Risque augmenté de saignement gastrique car les deux médicaments réduisent la protection de l\'estomac.',
-        effects: ['Saignement gastrique', 'Ulcères', 'Indigestion sévère'],
-        recommendation: '⚠️ Éviter ou prendre avec prudence sous surveillance médicale',
-        alternative: 'Paracétamol',
-        score: 6
-      }
-    },
-    'Paracétamol': {
-      'Ibuprofène': {
-        med1: 'Paracétamol',
-        med2: 'Ibuprofène',
-        severity: 'faible',
-        explanation: 'Risque léger de toxicité hépatique si prise prolongée à hautes doses.',
-        effects: ['Douleur à l\'estomac légère'],
-        recommendation: '✔️ Généralement sans danger, mais éviter usage prolongé simultané',
-        alternative: 'Aucune alternative nécessaire',
-        score: 2
-      }
-    },
-    'Warfarine': {
-      'Aspirine': {
-        med1: 'Warfarine',
-        med2: 'Aspirine',
-        severity: 'grave',
-        explanation: 'Augmentation du risque de saignement car les deux médicaments fluidifient le sang.',
-        effects: ['Saignement excessif', 'Hémorragie', 'Complications graves'],
-        recommendation: '🚨 NE PAS ASSOCIER - Consultation médicale obligatoire',
-        alternative: 'Paracétamol',
-        score: 8
-      },
-      'Ibuprofène': {
-        med1: 'Warfarine',
-        med2: 'Ibuprofène',
-        severity: 'grave',
-        explanation: 'Augmentation majeure du risque de saignement car l\'ibuprofène augmente l\'effet anticoagulant.',
-        effects: ['Hémorragie sévère', 'Saignement excessif', 'Risque vital'],
-        recommendation: '🚨 NE PAS ASSOCIER - Consultez immédiatement votre médecin',
-        alternative: 'Paracétamol',
-        score: 9
-      }
-    }
-  };
-
-  const checkInteractions = () => {
+  const checkInteractions = async () => {
     if (medications.length < 2) return;
-    
-    const newInteractions: InteractionData[] = [];
-    
-    // Vérifier toutes les paires de médicaments
-    for (let i = 0; i < medications.length; i++) {
-      for (let j = i + 1; j < medications.length; j++) {
-        const med1 = medications[i];
-        const med2 = medications[j];
-        
-        // Chercher l'interaction dans la base de données
-        if (interactionDatabase[med1]?.[med2]) {
-          newInteractions.push(interactionDatabase[med1][med2]);
-        } else if (interactionDatabase[med2]?.[med1]) {
-          newInteractions.push(interactionDatabase[med2][med1]);
-        } else {
-          // Pas d'interaction trouvée
-          newInteractions.push({
-            med1,
-            med2,
-            severity: 'faible',
-            explanation: 'Aucune interaction majeure connue entre ces deux médicaments.',
-            effects: [],
-            recommendation: '✔️ Combinaison généralement sûre',
-            alternative: 'Aucune alternative nécessaire',
-            score: 0
-          });
-        }
-      }
+    setIsChecking(true);
+    try {
+      const result = await api.post('/history', { medications });
+      const newInteractions = result.interactions.map((i: any) => ({
+        med1: i.med1,
+        med2: i.med2 || '',
+        severity: i.severity,
+        explanation: i.description,
+        effects: [], // Simplified for now
+        recommendation: i.recommendation,
+        alternative: "Consulter un médecin",
+        score: i.score || 0
+      }));
+      setInteractions(newInteractions);
+      
+      const newHistory: SearchHistory = {
+        id: result.history_id.toString(),
+        medications: [...medications],
+        timestamp: Date.now()
+      };
+      setSearchHistory([newHistory, ...searchHistory.slice(0, 9)]);
+    } catch (error) {
+      console.error("Failed to check interactions", error);
+    } finally {
+      setIsChecking(false);
     }
-    
-    setInteractions(newInteractions);
-    addToHistory();
   };
 
   const getSeverityStyle = (severity: string) => {
@@ -272,11 +193,11 @@ export default function CheckInteractionsPage() {
                       onChange={(e) => handleMedChange(e.target.value)}
                       onKeyPress={(e) => e.key === 'Enter' && addMedication()}
                       className="flex-1"
-                      disabled={medications.length >= 3}
+                      disabled={medications.length >= 2}
                     />
                     <Button 
                       onClick={() => addMedication()} 
-                      disabled={medications.length >= 3 || !newMed.trim()} 
+                      disabled={medications.length >= 2 || !newMed.trim()} 
                       className="bg-blue-500 hover:bg-blue-600 text-white disabled:bg-gray-400"
                     >
                       <Plus size={20} />
@@ -308,16 +229,15 @@ export default function CheckInteractionsPage() {
                   <span className={`text-sm font-bold px-3 py-1 rounded-full ${
                     medications.length === 0 ? 'bg-gray-100 text-gray-600' :
                     medications.length === 1 ? 'bg-blue-100 text-blue-700' :
-                    medications.length === 2 ? 'bg-green-100 text-green-700' :
-                    'bg-purple-100 text-purple-700'
+                    'bg-green-100 text-green-700'
                   }`}>
-                    {medications.length} / 3
+                    {medications.length} / 2
                   </span>
                 </div>
 
-                {/* Medications List - 3 slots */}
-                <div className="grid grid-cols-3 gap-2">
-                  {[0, 1, 2].map((index) => {
+                {/* Medications List - 2 slots */}
+                <div className="grid grid-cols-2 gap-2">
+                  {[0, 1].map((index) => {
                     const med = medications[index];
                     return (
                       <div 
@@ -352,9 +272,10 @@ export default function CheckInteractionsPage() {
             {/* Check Button */}
             <Button
               onClick={checkInteractions}
-              disabled={medications.length < 2}
-              className="w-full bg-blue-500 hover:bg-blue-600 disabled:bg-gray-400 text-white h-12 text-lg"
+              disabled={medications.length < 2 || isChecking}
+              className="w-full bg-blue-500 hover:bg-blue-600 disabled:bg-gray-400 text-white h-12 text-lg gap-2"
             >
+              {isChecking && <Loader size={20} className="animate-spin" />}
               Vérifier les Interactions
             </Button>
 

@@ -11,15 +11,14 @@ export default function SignupPage() {
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [signupType, setSignupType] = useState<'email' | 'phone'>('email');
+  const [signupType] = useState<'email'>('email');
   const [step, setStep] = useState<'form' | 'verification'>('form');
   const [verificationCode, setVerificationCode] = useState('');
   const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
     email: '',
-    phone: '',
-    clinicName: '',
+    clinicName: 'Pharmacie Guergouri Katia',
     password: '',
     confirmPassword: '',
   });
@@ -32,20 +31,97 @@ export default function SignupPage() {
     }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Handle signup logic here
-    console.log('Signup attempt:', { ...formData, signupType });
-    // Move to verification step
-    setStep('verification');
+
+    // Email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(formData.email)) {
+      setErrorMsg('Veuillez entrer une adresse e-mail valide');
+      return;
+    }
+
+    const domain = formData.email.split('@')[1]?.toLowerCase();
+    const commonTypos = [
+      'gmai.com', 'gmal.com', 'gamil.com', 'gmil.com', 'gmail.con', 'gmail.co', 'gmail.cm',
+      'hotmai.com', 'hotmal.com', 'hormail.com',
+      'yaho.com', 'yahooo.com', 'yahou.com',
+      'outlok.com'
+    ];
+    if (domain && commonTypos.includes(domain)) {
+      setErrorMsg(`Veuillez vérifier votre adresse e-mail`);
+      return;
+    }
+
+    if (formData.password.length < 8) {
+      setErrorMsg('Le mot de passe doit contenir au moins 8 caractères');
+      return;
+    }
+
+    if (formData.password !== formData.confirmPassword) {
+      setErrorMsg('Les mots de passe ne correspondent pas');
+      return;
+    }
+    setErrorMsg('');
+
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          loginType: 'email',
+          credential: formData.email,
+          password: formData.password,
+          firstName: formData.firstName,
+          lastName: formData.lastName,
+          clinicName: formData.clinicName
+        })
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        setErrorMsg(data.detail || 'Erreur lors de l\'inscription');
+        return;
+      }
+
+      const data = await res.json();
+      // Move to verification step
+      setStep('verification');
+    } catch (err) {
+      setErrorMsg('Erreur de connexion au serveur');
+    }
   };
 
-  const handleVerificationSubmit = (e: React.FormEvent) => {
+  const handleVerificationSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Handle code verification here
-    console.log('Verification code:', verificationCode);
-    // Redirect to dashboard after successful verification
-    router.push('/dashboard');
+    setErrorMsg('');
+
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/auth/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          credential: formData.email,
+          code: verificationCode
+        })
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        setErrorMsg(data.detail || 'Code incorrect');
+        return;
+      }
+
+      const data = await res.json();
+      localStorage.setItem('token', data.access_token);
+
+      // Redirect to dashboard after successful verification
+      router.push('/dashboard');
+    } catch (err) {
+      setErrorMsg('Erreur de connexion au serveur');
+    }
   };
 
   return (
@@ -84,215 +160,182 @@ export default function SignupPage() {
           {/* Header */}
           <div className="text-center mb-8">
             <h1 className="text-3xl font-bold mb-2" style={{ fontFamily: 'var(--font-fustat)' }}>
-              {step === 'form' ? 'S&apos;inscrire' : 'Confirmer votre compte'}
+              {step === 'form' ? 'Creer un compte ' : 'Confirmer votre compte'}
             </h1>
             <p className="text-gray-600">
-              {step === 'form' 
+              {step === 'form'
                 ? 'Créez votre compte MediCare gratuitement'
-                : `Entrez le code que nous avons envoyé à ${signupType === 'email' ? formData.email : formData.phone}`}
+                : `Entrez le code que nous avons envoyé à ${formData.email}`}
             </p>
           </div>
 
           {step === 'form' && (
             <>
-              {/* Signup Type Tabs */}
-              <div className="flex gap-2 mb-6 bg-gray-100 p-1 rounded-[12px]">
-                <button
-                  onClick={() => setSignupType('email')}
-                  className={`flex-1 py-2 px-4 rounded-[10px] font-medium text-sm transition ${
-                    signupType === 'email'
-                      ? 'bg-white text-blue-600 shadow-sm'
-                      : 'text-gray-600 hover:text-gray-800'
-                  }`}
-                >
-                  <Mail size={16} className="inline mr-1" />
-                  Email
-                </button>
-                <button
-                  onClick={() => setSignupType('phone')}
-                  className={`flex-1 py-2 px-4 rounded-[10px] font-medium text-sm transition ${
-                    signupType === 'phone'
-                      ? 'bg-white text-blue-600 shadow-sm'
-                      : 'text-gray-600 hover:text-gray-800'
-                  }`}
-                >
-                  <Phone size={16} className="inline mr-1" />
-                  Téléphone
-                </button>
-              </div>
+
+              {/* Error Message */}
+              {errorMsg && (
+                <div className="mb-4 p-3 rounded-[12px] bg-red-50 border border-red-200 text-red-600 text-sm">
+                  {errorMsg}
+                </div>
+              )}
 
               {/* Form */}
               <form onSubmit={handleSubmit} className="space-y-4">
-            {/* First Name Field */}
-            <div>
-              <label htmlFor="firstName" className="block text-sm font-medium text-gray-700 mb-2">
-                Prénom
-              </label>
-              <div className="relative">
-                <User size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                <Input
-                  id="firstName"
-                  name="firstName"
-                  type="text"
-                  placeholder="Jean"
-                  value={formData.firstName}
-                  onChange={handleInputChange}
-                  className="pl-10 rounded-[12px] border-gray-300 focus:border-blue-500 focus:ring-blue-500"
-                  required
-                />
-              </div>
-            </div>
+                {/* First Name Field */}
+                <div>
+                  <label htmlFor="firstName" className="block text-sm font-medium text-gray-700 mb-2">
+                    Prénom
+                  </label>
+                  <div className="relative">
+                    <User size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                    <Input
+                      id="firstName"
+                      name="firstName"
+                      type="text"
+                      placeholder="Jean"
+                      value={formData.firstName}
+                      onChange={handleInputChange}
+                      className="pl-10 rounded-[12px] border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                      required
+                    />
+                  </div>
+                </div>
 
-            {/* Last Name Field */}
-            <div>
-              <label htmlFor="lastName" className="block text-sm font-medium text-gray-700 mb-2">
-                Nom
-              </label>
-              <div className="relative">
-                <User size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                <Input
-                  id="lastName"
-                  name="lastName"
-                  type="text"
-                  placeholder="Dupont"
-                  value={formData.lastName}
-                  onChange={handleInputChange}
-                  className="pl-10 rounded-[12px] border-gray-300 focus:border-blue-500 focus:ring-blue-500"
-                  required
-                />
-              </div>
-            </div>
+                {/* Last Name Field */}
+                <div>
+                  <label htmlFor="lastName" className="block text-sm font-medium text-gray-700 mb-2">
+                    Nom
+                  </label>
+                  <div className="relative">
+                    <User size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                    <Input
+                      id="lastName"
+                      name="lastName"
+                      type="text"
+                      placeholder="Dupont"
+                      value={formData.lastName}
+                      onChange={handleInputChange}
+                      className="pl-10 rounded-[12px] border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                      required
+                    />
+                  </div>
+                </div>
 
-            {/* Clinic Name Field */}
-            <div>
-              <label htmlFor="clinicName" className="block text-sm font-medium text-gray-700 mb-2">
-                Nom du Cabinet
-              </label>
-              <div className="relative">
-                <Building2 size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                <Input
-                  id="clinicName"
-                  name="clinicName"
-                  type="text"
-                  placeholder="Cabinet Médical Jean Dupont"
-                  value={formData.clinicName}
-                  onChange={handleInputChange}
-                  className="pl-10 rounded-[12px] border-gray-300 focus:border-blue-500 focus:ring-blue-500"
-                  required
-                />
-              </div>
-            </div>
+                {/* Clinic Name Field */}
+                <div>
+                  <label htmlFor="clinicName" className="block text-sm font-medium text-gray-700 mb-2">
+                    Nom de la Pharmacie
+                  </label>
+                  <div className="relative">
+                    <Building2 size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                    <Input
+                      id="clinicName"
+                      name="clinicName"
+                      type="text"
+                      value={formData.clinicName}
+                      className="pl-10 rounded-[12px] border-gray-300 bg-gray-50 text-gray-500 cursor-not-allowed"
+                      readOnly
+                    />
+                  </div>
+                </div>
 
-            {/* Email or Phone Field */}
-            <div>
-              <label htmlFor="credential" className="block text-sm font-medium text-gray-700 mb-2">
-                {signupType === 'email' ? 'Adresse Email' : 'Numéro de Téléphone'}
-              </label>
-              <div className="relative">
-                {signupType === 'email' ? (
-                  <Mail size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                ) : (
-                  <Phone size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                )}
-                {signupType === 'email' ? (
-                  <Input
-                    id="credential"
-                    name="email"
-                    type="email"
-                    placeholder="vous@exemple.com"
-                    value={formData.email}
-                    onChange={handleInputChange}
-                    className="pl-10 rounded-[12px] border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                {/* Email Field */}
+                <div>
+                  <label htmlFor="credential" className="block text-sm font-medium text-gray-700 mb-2">
+                    Adresse Email
+                  </label>
+                  <div className="relative">
+                    <Mail size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                    <Input
+                      id="credential"
+                      name="email"
+                      type="email"
+                      placeholder="vous@exemple.com"
+                      value={formData.email}
+                      onChange={handleInputChange}
+                      className="pl-10 rounded-[12px] border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                      required
+                    />
+                  </div>
+                </div>
+
+                {/* Password Field */}
+                <div>
+                  <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
+                    Mot de passe
+                  </label>
+                  <div className="relative">
+                    <Lock size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                    <Input
+                      id="password"
+                      name="password"
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder="••••••••"
+                      value={formData.password}
+                      onChange={handleInputChange}
+                      className="pl-10 pr-10 rounded-[12px] border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                      required
+                      minLength={8}
+                      autoComplete="new-password"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    >
+                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Confirm Password Field */}
+                <div>
+                  <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 mb-2">
+                    Confirmer le mot de passe
+                  </label>
+                  <div className="relative">
+                    <Lock size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                    <Input
+                      id="confirmPassword"
+                      name="confirmPassword"
+                      type={showConfirmPassword ? 'text' : 'password'}
+                      placeholder="••••••••"
+                      value={formData.confirmPassword}
+                      onChange={handleInputChange}
+                      className="pl-10 pr-10 rounded-[12px] border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                      required
+                      minLength={8}
+                      autoComplete="new-password"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    >
+                      {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Terms Checkbox */}
+                <div className="flex items-start gap-3 pt-2">
+                  <input
+                    type="checkbox"
+                    id="terms"
                     required
+                    className="mt-1 rounded border-gray-300"
                   />
-                ) : (
-                  <Input
-                    id="credential"
-                    name="phone"
-                    type="tel"
-                    placeholder="+33 6 12 34 56 78"
-                    value={formData.phone}
-                    onChange={handleInputChange}
-                    className="pl-10 rounded-[12px] border-gray-300 focus:border-blue-500 focus:ring-blue-500"
-                    required
-                  />
-                )}
-              </div>
-            </div>
-
-            {/* Password Field */}
-            <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-2">
-                Mot de passe
-              </label>
-              <div className="relative">
-                <Lock size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                <Input
-                  id="password"
-                  name="password"
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="••••••••"
-                  value={formData.password}
-                  onChange={handleInputChange}
-                  className="pl-10 pr-10 rounded-[12px] border-gray-300 focus:border-blue-500 focus:ring-blue-500"
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                >
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
-              </div>
-            </div>
-
-            {/* Confirm Password Field */}
-            <div>
-              <label htmlFor="confirmPassword" className="block text-sm font-medium text-gray-700 mb-2">
-                Confirmer le mot de passe
-              </label>
-              <div className="relative">
-                <Lock size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                <Input
-                  id="confirmPassword"
-                  name="confirmPassword"
-                  type={showConfirmPassword ? 'text' : 'password'}
-                  placeholder="••••••••"
-                  value={formData.confirmPassword}
-                  onChange={handleInputChange}
-                  className="pl-10 pr-10 rounded-[12px] border-gray-300 focus:border-blue-500 focus:ring-blue-500"
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                >
-                  {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
-              </div>
-            </div>
-
-            {/* Terms Checkbox */}
-            <div className="flex items-start gap-3 pt-2">
-              <input
-                type="checkbox"
-                id="terms"
-                required
-                className="mt-1 rounded border-gray-300"
-              />
-              <label htmlFor="terms" className="text-sm text-gray-600">
-                J&apos;accepte les{' '}
-                <Link href="/terms" className="text-blue-600 hover:text-blue-700">
-                  conditions d&apos;utilisation
-                </Link>{' '}
-                et la{' '}
-                <Link href="/privacy" className="text-blue-600 hover:text-blue-700">
-                  politique de confidentialité
-                </Link>
-              </label>
-            </div>
+                  <label htmlFor="terms" className="text-sm text-gray-600">
+                    J&apos;accepte les{' '}
+                    <Link href="/terms" className="text-blue-600 hover:text-blue-700">
+                      conditions d&apos;utilisation
+                    </Link>{' '}
+                    et la{' '}
+                    <Link href="/privacy" className="text-blue-600 hover:text-blue-700">
+                      politique de confidentialité
+                    </Link>
+                  </label>
+                </div>
 
                 {/* Submit Button */}
                 <Button
@@ -340,7 +383,7 @@ export default function SignupPage() {
                     Code de vérification
                   </label>
                   <p className="text-xs text-gray-500 mb-3">
-                    Entrez le code à 6 chiffres envoyé à {signupType === 'email' ? formData.email : formData.phone}
+                    Entrez le code à 6 chiffres envoyé à {formData.email}
                   </p>
                   <Input
                     id="code"
@@ -371,7 +414,7 @@ export default function SignupPage() {
                     className="text-blue-600 hover:text-blue-700 font-semibold"
                     onClick={() => {
                       // Handle resend logic
-                      console.log('Resending code to', signupType === 'email' ? formData.email : formData.phone);
+                      console.log('Resending code to', formData.email);
                     }}
                   >
                     Renvoyer

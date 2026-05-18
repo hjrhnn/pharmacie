@@ -10,21 +10,61 @@ import { Input } from '@/components/ui/input';
 export default function LoginPage() {
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
-  const [loginType, setLoginType] = useState<'email' | 'phone'>('email');
+  const [loginType] = useState<'email'>('email');
   const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [errorMsg, setErrorMsg] = useState('');
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Handle login logic here
-    console.log('Login attempt:', { 
-      loginType, 
-      credential: loginType === 'email' ? email : phone, 
-      password 
-    });
-    // Redirect to dashboard after successful login
-    router.push('/dashboard');
+
+    // Email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      setErrorMsg('Veuillez entrer une adresse e-mail valide');
+      return;
+    }
+
+    const domain = email.split('@')[1]?.toLowerCase();
+    const commonTypos = [
+      'gmai.com', 'gmal.com', 'gamil.com', 'gmil.com', 'gmail.con', 'gmail.co', 'gmail.cm',
+      'hotmai.com', 'hotmal.com', 'hormail.com',
+      'yaho.com', 'yahooo.com', 'yahou.com',
+      'outlok.com'
+    ];
+    if (domain && commonTypos.includes(domain)) {
+      setErrorMsg(`Veuillez vérifier votre adresse e-mail `);
+      return;
+    }
+
+    setErrorMsg('');
+
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          loginType: 'email',
+          credential: email,
+          password
+        })
+      });
+
+      if (!res.ok) {
+        const data = await res.json();
+        setErrorMsg(data.detail || 'Erreur lors de la connexion');
+        return;
+      }
+
+      const data = await res.json();
+      localStorage.setItem('token', data.access_token);
+
+      // Redirect to dashboard after successful login
+      router.push('/dashboard');
+    } catch (err) {
+      setErrorMsg('Erreur de connexion au serveur');
+    }
   };
 
   return (
@@ -73,63 +113,38 @@ export default function LoginPage() {
           {/* Login Type Tabs */}
           <div className="flex gap-2 mb-6 bg-gray-100 p-1 rounded-[12px]">
             <button
-              onClick={() => setLoginType('email')}
-              className={`flex-1 py-2 px-4 rounded-[10px] font-medium transition ${
-                loginType === 'email'
-                  ? 'bg-white text-blue-600 shadow-sm'
-                  : 'text-gray-600 hover:text-gray-800'
-              }`}
+              className="flex-1 py-2 px-4 rounded-[10px] font-medium transition bg-white text-blue-600 shadow-sm"
             >
               <Mail size={16} className="inline mr-2" />
               Email
             </button>
-            <button
-              onClick={() => setLoginType('phone')}
-              className={`flex-1 py-2 px-4 rounded-[10px] font-medium transition ${
-                loginType === 'phone'
-                  ? 'bg-white text-blue-600 shadow-sm'
-                  : 'text-gray-600 hover:text-gray-800'
-              }`}
-            >
-              <Phone size={16} className="inline mr-2" />
-              Téléphone
-            </button>
           </div>
+
+          {/* Error Message */}
+          {errorMsg && (
+            <div className="mb-4 p-3 rounded-[12px] bg-red-50 border border-red-200 text-red-600 text-sm">
+              {errorMsg}
+            </div>
+          )}
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Email or Phone Field */}
+            {/* Email Field */}
             <div>
               <label htmlFor="credential" className="block text-sm font-medium text-gray-700 mb-2">
-                {loginType === 'email' ? 'Adresse Email' : 'Numéro de Téléphone'}
+                Adresse Email
               </label>
               <div className="relative">
-                {loginType === 'email' ? (
-                  <Mail size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                ) : (
-                  <Phone size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                )}
-                {loginType === 'email' ? (
-                  <Input
-                    id="credential"
-                    type="email"
-                    placeholder="vous@exemple.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="pl-10 rounded-[12px] border-gray-300 focus:border-blue-500 focus:ring-blue-500"
-                    required
-                  />
-                ) : (
-                  <Input
-                    id="credential"
-                    type="tel"
-                    placeholder="+33 6 12 34 56 78"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="pl-10 rounded-[12px] border-gray-300 focus:border-blue-500 focus:ring-blue-500"
-                    required
-                  />
-                )}
+                <Mail size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                <Input
+                  id="credential"
+                  type="email"
+                  placeholder="vous@exemple.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="pl-10 rounded-[12px] border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                  required
+                />
               </div>
             </div>
 

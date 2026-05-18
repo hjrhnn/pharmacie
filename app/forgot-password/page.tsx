@@ -12,35 +12,85 @@ type Step = 'identifier' | 'verification' | 'reset';
 export default function ForgotPasswordPage() {
   const router = useRouter();
   const [step, setStep] = useState<Step>('identifier');
-  const [identifierType, setIdentifierType] = useState<'email' | 'phone'>('email');
   const [email, setEmail] = useState('');
-  const [phone, setPhone] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
-  const handleIdentifierSubmit = (e: React.FormEvent) => {
+  const getCredential = () => email;
+
+  const handleIdentifierSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Handle sending verification code
-    console.log('Sending verification code to:', identifierType === 'email' ? email : phone);
-    setStep('verification');
+    setErrorMsg('');
+    try {
+      const res = await fetch('http://localhost:8000/api/auth/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential: getCredential() })
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        setErrorMsg(data.detail || 'Erreur lors de l\'envoi du code');
+        return;
+      }
+      setStep('verification');
+    } catch (err) {
+      setErrorMsg('Erreur de connexion au serveur');
+    }
   };
 
-  const handleVerificationSubmit = (e: React.FormEvent) => {
+  const handleVerificationSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Handle verification code
-    console.log('Verifying code:', verificationCode);
-    setStep('reset');
+    setErrorMsg('');
+    try {
+      const res = await fetch('http://localhost:8000/api/auth/verify-reset-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential: getCredential(), code: verificationCode })
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        setErrorMsg(data.detail || 'Code incorrect');
+        return;
+      }
+      setStep('reset');
+    } catch (err) {
+      setErrorMsg('Erreur de connexion au serveur');
+    }
   };
 
-  const handleResetSubmit = (e: React.FormEvent) => {
+  const handleResetSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Handle password reset
-    console.log('Resetting password with:', { newPassword, confirmPassword });
-    // Redirect to login after successful reset
-    router.push('/dashboard');
+    setErrorMsg('');
+    
+    if (newPassword.length < 8) {
+      setErrorMsg('Le mot de passe doit contenir au moins 8 caractères');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setErrorMsg('Les mots de passe ne correspondent pas');
+      return;
+    }
+
+    try {
+      const res = await fetch('http://localhost:8000/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential: getCredential(), code: verificationCode, newPassword })
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        setErrorMsg(data.detail || 'Erreur lors de la réinitialisation');
+        return;
+      }
+      
+      router.push('/login');
+    } catch (err) {
+      setErrorMsg('Erreur de connexion au serveur');
+    }
   };
 
   return (
@@ -84,11 +134,18 @@ export default function ForgotPasswordPage() {
               {step === 'reset' && 'Réinitialiser le mot de passe'}
             </h1>
             <p className="text-gray-600">
-              {step === 'identifier' && 'Entrez votre email ou téléphone pour recevoir un code de vérification'}
+              {step === 'identifier' && 'Entrez votre adresse email pour recevoir un code de vérification'}
               {step === 'verification' && 'Entrez le code reçu pour vérifier votre identité'}
               {step === 'reset' && 'Créez un nouveau mot de passe sécurisé'}
             </p>
           </div>
+
+          {/* Error Message */}
+          {errorMsg && (
+            <div className="mb-4 p-3 rounded-[12px] bg-red-50 border border-red-200 text-red-600 text-sm">
+              {errorMsg}
+            </div>
+          )}
 
           {/* Progress Steps */}
           <div className="flex items-center justify-between mb-8">
@@ -108,66 +165,22 @@ export default function ForgotPasswordPage() {
           {/* Step 1: Enter Identifier */}
           {step === 'identifier' && (
             <form onSubmit={handleIdentifierSubmit} className="space-y-6">
-              {/* Identifier Type Tabs */}
-              <div className="flex gap-2 bg-gray-100 p-1 rounded-[12px]">
-                <button
-                  type="button"
-                  onClick={() => setIdentifierType('email')}
-                  className={`flex-1 py-2 px-4 rounded-[10px] font-medium transition ${
-                    identifierType === 'email'
-                      ? 'bg-white text-blue-600 shadow-sm'
-                      : 'text-gray-600 hover:text-gray-800'
-                  }`}
-                >
-                  <Mail size={16} className="inline mr-2" />
-                  Email
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIdentifierType('phone')}
-                  className={`flex-1 py-2 px-4 rounded-[10px] font-medium transition ${
-                    identifierType === 'phone'
-                      ? 'bg-white text-blue-600 shadow-sm'
-                      : 'text-gray-600 hover:text-gray-800'
-                  }`}
-                >
-                  <Phone size={16} className="inline mr-2" />
-                  Téléphone
-                </button>
-              </div>
-
-              {/* Email or Phone Input */}
+              {/* Email Input */}
               <div>
                 <label htmlFor="identifier" className="block text-sm font-medium text-gray-700 mb-2">
-                  {identifierType === 'email' ? 'Adresse Email' : 'Numéro de Téléphone'}
+                  Adresse Email
                 </label>
                 <div className="relative">
-                  {identifierType === 'email' ? (
-                    <Mail size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                  ) : (
-                    <Phone size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                  )}
-                  {identifierType === 'email' ? (
-                    <Input
-                      id="identifier"
-                      type="email"
-                      placeholder="vous@exemple.com"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="pl-10 rounded-[12px] border-gray-300 focus:border-blue-500 focus:ring-blue-500"
-                      required
-                    />
-                  ) : (
-                    <Input
-                      id="identifier"
-                      type="tel"
-                      placeholder="+33 6 12 34 56 78"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      className="pl-10 rounded-[12px] border-gray-300 focus:border-blue-500 focus:ring-blue-500"
-                      required
-                    />
-                  )}
+                  <Mail size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                  <Input
+                    id="identifier"
+                    type="email"
+                    placeholder="vous@exemple.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="pl-10 rounded-[12px] border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                    required
+                  />
                 </div>
               </div>
 
@@ -189,7 +202,7 @@ export default function ForgotPasswordPage() {
                   Code de vérification
                 </label>
                 <p className="text-sm text-gray-500 mb-4">
-                  Nous avons envoyé un code à {identifierType === 'email' ? email : phone}
+                  Nous avons envoyé un code à {email}
                 </p>
                 <Input
                   id="code"

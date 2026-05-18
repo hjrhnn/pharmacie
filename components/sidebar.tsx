@@ -30,8 +30,8 @@ export function Sidebar() {
       icon: AlertCircle,
     },
     {
-      label: 'Prescriptions',
-      href: '/prescriptions',
+      label: 'Scanner',
+      href: '/Scanner',
       icon: FileText,
     },
     {
